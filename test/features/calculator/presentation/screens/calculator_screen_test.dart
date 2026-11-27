@@ -254,6 +254,25 @@ void main() {
       expect(find.text('(-'), findsNothing);
     });
 
+    testWidgets('an operator at start continues the 0: × 5 gives 0×5', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createScreen());
+
+      await tester.tap(find.widgetWithText(MechanixButton, '×'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byType(DisplayPanel),
+          matching: find.text('0×5'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     group('Keyboard shortcuts and events', () {
       testWidgets('handles KeyDown for digits and operators', (tester) async {
         await tester.pumpWidget(createScreen());

@@ -52,13 +52,11 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     _errorMessageNotifier.value = res.errorMessage;
   }
 
-  /// The result an operator, `%` or +/- continues on empty input. Null
-  /// before any calculation and after AC (no calculated expression yet), so
-  /// the "0" shown there is not continued.
-  String? get _previousResult {
-    final state = context.read<CalculatorBloc>().state;
-    return state.expression.isEmpty ? null : state.result;
-  }
+  /// The value an operator, `%` or +/- continues on empty input: what the
+  /// display shows, i.e. the last result, or `0` at start and after AC
+  /// (`×5` gives `0×5`, `5-5=0` then `+3` gives `0+3`). Empty after an
+  /// error, so nothing is continued then.
+  String? get _previousResult => context.read<CalculatorBloc>().state.result;
 
   void _onOperatorPressed(String operator) {
     if (_hasFatalError) {
