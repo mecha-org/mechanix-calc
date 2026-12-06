@@ -234,7 +234,7 @@ void main() {
       expect(find.text(invalidOperationsErrorMessage), findsNothing);
     });
 
-    testWidgets('minus after fatal error clears it and starts empty', (
+    testWidgets('minus after fatal error clears it and starts a negative', (
       tester,
     ) async {
       await tester.pumpWidget(createScreen());
@@ -251,7 +251,13 @@ void main() {
       // Checked on screen, like 'toggle sign clears fatal error': the bloc
       // lives outside the test's fake-async zone, so its state lags here.
       expect(find.text(invalidOperationsErrorMessage), findsNothing);
-      expect(find.text('(-'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(DisplayPanel),
+          matching: find.text('-'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('an operator at start continues the 0: × 5 gives 0×5', (
@@ -543,9 +549,9 @@ void main() {
           LogicalKeyboardKey.shiftLeft,
           LogicalKeyboardKey.digit6,
         );
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
         await tester.tap(find.widgetWithText(MechanixButton, '+/-'));
         await tester.pumpAndSettle();
-        await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
 
         expect(await resultAfterEnter(tester), '0.04');
         expect(bloc.state.history.first.expression, '5^(-2)');
@@ -731,6 +737,46 @@ void main() {
           );
         },
       );
+
+      testWidgets('a 0 result is continued by -: 5-5=0, then 0-3 = -3', (
+        tester,
+      ) async {
+        await tester.pumpWidget(createScreen());
+
+        for (final key in ['5', '-', '5', '=', '-', '3']) {
+          await tester.tap(find.widgetWithText(MechanixButton, key));
+          await tester.pumpAndSettle();
+        }
+        expect(
+          find.descendant(
+            of: find.byType(DisplayPanel),
+            matching: find.text('0-3'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.widgetWithText(MechanixButton, '='));
+        await tester.pumpAndSettle();
+        expect(bloc.state.result, '-3');
+      });
+
+      testWidgets('- on the starting 0 starts a negative number: -3', (
+        tester,
+      ) async {
+        await tester.pumpWidget(createScreen());
+
+        for (final key in ['-', '3']) {
+          await tester.tap(find.widgetWithText(MechanixButton, key));
+          await tester.pumpAndSettle();
+        }
+        expect(
+          find.descendant(
+            of: find.byType(DisplayPanel),
+            matching: find.text('-3'),
+          ),
+          findsOneWidget,
+        );
+      });
 
       testWidgets(
         'AC button clears 2-2=0 calculation and removes top expression from display',

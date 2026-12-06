@@ -21,26 +21,43 @@ void main() {
       '5-3': 'n0-n1',
       '2^10': 'n0^n1',
       // negative numbers
-      '(-5)': '(-n0)',
-      '2×(-5)': 'n0*(-n1)',
-      '5-(-3)': 'n0-(-n1)',
+      '-5': '(-n0)',
+      '2×-5': 'n0*(-n1)',
+      '5--3': 'n0-(-n1)',
       '-5+2': '(-n0)+n1',
+      // +/- (bracketed) sign: a group of its own
+      '(-5)': '(-n0)',
+      '(-5²)': '(-(n0^n1))',
+      '(-5)^2': '(-n0)^n1',
+      '2×(-5)': 'n0*(-n1)',
+      // power binds tighter than the sign: the sign covers the power chain
+      '-2^2': '(-n0^n1)',
+      '-2^2+1': '(-n0^n1)+n2',
+      '-2^3^2': '(-n0^n1^n2)',
+      '-2^(1+2)×3': '(-n0^(n1+n2))*n3',
+      '(-2^2)': '((-n0^n1))',
+      '2^-1': 'n0^(-n1)',
+      '-2^-3': '(-n0^(-n1))',
+      '2^-1×3': 'n0^(-n1)*n2',
+      '(2^-1)': '(n0^(-n1))',
       // superscript powers bind to their number, inside its sign
       '5²': '(n0^n1)',
-      '(-5²)': '(-(n0^n1))',
+      '-5²': '(-(n0^n1))',
       '10⁻⁷': '(n0^n1)',
       '9.9×10¹⁷': 'n0*(n1^n2)',
       '(2+3)²': '(n0+n1)^n2',
       // brackets
       '(2+3)×4': '(n0+n1)*n2',
-      '2×((-5)+3)': 'n0*((-n1)+n2)',
+      '2×(-5+3)': 'n0*((-n1)+n2)',
       // percent wraps the value directly on its left
       '10%': 'pct(n0)',
       '200+10%': 'n0+pct(n1)',
       '200×50%+10%': 'n0*pct(n1)+pct(n2)',
       '5%%': 'pct(pct(n0))',
-      '(-5)%': 'pct((-n0))',
-      '2×(-5)%': 'n0*pct((-n1))',
+      '-5%': 'pct((-n0))',
+      '2×-5%': 'n0*pct((-n1))',
+      '2^-1%': 'n0^pct((-n1))',
+      '-2^2%': '(-n0^pct(n1))',
       '(2+3)%': 'pct((n0+n1))',
       '((2+3))%': 'pct(((n0+n1)))',
       '50%×5': 'pct(n0)*n1',
@@ -87,7 +104,7 @@ void main() {
   });
 
   group('rejects unfinished input', () {
-    for (final input in ['(-', '2×(-', '5⁻', '(2+3)⁻', '((-']) {
+    for (final input in ['-', '(-', '2×-', '2^-', '5⁻', '(2+3)⁻']) {
       test('"$input"', () {
         expect(() => serialize(input), throwsFormatException);
       });

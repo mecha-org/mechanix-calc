@@ -18,7 +18,7 @@ class ExpressionResult extends Equatable {
   List<Object?> get props => [expression, errorMessage];
 }
 
-/// String adapter over [ExpressionEditor] for `CalculatorScreen`,
+/// String adapter over [ExpressionEditor] for `CalculatorScreen`.
 /// Each call reads the text into tokens, applies one edit and renders the
 /// result.
 abstract final class ExpressionBuilder {
@@ -46,20 +46,22 @@ abstract final class ExpressionBuilder {
     (tokens) => _editor.appendSuperscript(tokens, char),
   );
 
-  /// With empty input the operator continues [previousResult]: `42` then
-  /// `+` gives `42+`.
+  /// On empty input the operator continues [previousResult] (`42` -> `42+`).
+  /// [atStart]: `-` replaces the starting 0 (`-5`, not `0-5`).
   static ExpressionResult handleOperator(
     String currentExpression,
     String operator, {
     String? previousResult,
+    bool atStart = false,
   }) {
     final calcOperator = CalcOperator.fromSymbol(operator);
     if (calcOperator == null) {
       return ExpressionResult(expression: currentExpression);
     }
+    final continues = !(calcOperator == CalcOperator.subtract && atStart);
     return _editContinuing(
       currentExpression,
-      previousResult,
+      continues ? previousResult : null,
       (tokens) => _editor.appendOperator(tokens, calcOperator),
     );
   }
@@ -74,9 +76,6 @@ abstract final class ExpressionBuilder {
     currentExpression,
     (tokens) => EditResult(_editor.backspace(tokens)),
   );
-
-  static ExpressionResult handleClear() =>
-      const ExpressionResult(expression: '');
 
   /// With empty input, +/- negates [previousResult] as a whole:
   /// `8` -> `(-8)`, `-9.9×10¹⁷` -> `9.9×10¹⁷`.
@@ -98,7 +97,8 @@ abstract final class ExpressionBuilder {
   }) =>
       _editContinuing(currentExpression, previousResult, _editor.appendPercent);
 
-  /// Handles pasted text by typing it key by key using keypad rules, preserving input validation and limits.
+  /// Types pasted text key by key through the keypad rules, so input
+  /// validation and limits apply as when typing.
   static ExpressionResult handlePaste(String currentExpression, String pasted) {
     final text = PastedText.normalize(pasted);
     if (text.isEmpty) return ExpressionResult(expression: currentExpression);

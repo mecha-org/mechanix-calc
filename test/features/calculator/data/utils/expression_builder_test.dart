@@ -50,16 +50,16 @@ void main() {
       });
 
       test('decimal after negative sign starts negative decimal', () {
-        final res = ExpressionBuilder.handleNumber('(-', '.');
+        final res = ExpressionBuilder.handleNumber('-', '.');
 
-        expect(res.expression, '(-0.)');
+        expect(res.expression, '-0.');
         expect(res.errorMessage, '');
       });
 
       test('decimal inside parenthesized negative number is appended', () {
-        final res = ExpressionBuilder.handleNumber('(-5)', '.');
+        final res = ExpressionBuilder.handleNumber('-5', '.');
 
-        expect(res.expression, '(-5.)');
+        expect(res.expression, '-5.');
         expect(res.errorMessage, '');
       });
 
@@ -71,23 +71,23 @@ void main() {
       });
 
       test('digit after negative sign closes parenthesized number', () {
-        final res = ExpressionBuilder.handleNumber('(-', '5');
+        final res = ExpressionBuilder.handleNumber('-', '5');
 
-        expect(res.expression, '(-5)');
+        expect(res.expression, '-5');
         expect(res.errorMessage, '');
       });
 
       test('digit inside parenthesized negative number is appended', () {
-        final res = ExpressionBuilder.handleNumber('(-5)', '6');
+        final res = ExpressionBuilder.handleNumber('-5', '6');
 
-        expect(res.expression, '(-56)');
+        expect(res.expression, '-56');
         expect(res.errorMessage, '');
       });
 
       test('digit replaces zero inside parenthesized negative number', () {
-        final res = ExpressionBuilder.handleNumber('(-0)', '5');
+        final res = ExpressionBuilder.handleNumber('-0', '5');
 
-        expect(res.expression, '(-5)');
+        expect(res.expression, '-5');
         expect(res.errorMessage, '');
       });
 
@@ -110,15 +110,46 @@ void main() {
       });
 
       test('a typed leading - is shown bracketed once a digit follows', () {
-        expect(ExpressionBuilder.handleNumber('-', '5').expression, '(-5)');
+        expect(ExpressionBuilder.handleNumber('-', '5').expression, '-5');
       });
     });
 
     group('Operator handling', () {
-      test('minus on empty expression does nothing (use +/- for negatives)', () {
+      test('minus on empty expression starts a negative number', () {
         final res = ExpressionBuilder.handleOperator('', '-');
-        expect(res.expression, '');
+        expect(res.expression, '-');
         expect(res.errorMessage, '');
+        expect(ExpressionBuilder.handleNumber('-', '5').expression, '-5');
+      });
+
+      test('minus on the starting 0 starts a negative number', () {
+        expect(
+          ExpressionBuilder.handleOperator(
+            '',
+            '-',
+            previousResult: '0',
+            atStart: true,
+          ).expression,
+          '-',
+        );
+        // other operators continue the 0
+        expect(
+          ExpressionBuilder.handleOperator(
+            '',
+            '×',
+            previousResult: '0',
+            atStart: true,
+          ).expression,
+          '0×',
+        );
+      });
+
+      test('minus inside a bracket starts a negative number', () {
+        expect(ExpressionBuilder.handleOperator('(', '-').expression, '(-');
+        expect(ExpressionBuilder.handleOperator('2×(', '-').expression,
+            '2×(-');
+        expect(ExpressionBuilder.handleNumber('2×(-', '3').expression,
+            '2×(-3');
       });
 
       test('consecutive operators replace the last operator', () {
@@ -140,7 +171,7 @@ void main() {
         expect(
           ExpressionBuilder.handlePercentage('', previousResult: '-8')
               .expression,
-          '(-8)%',
+          '-8%',
         );
       });
 
@@ -197,25 +228,27 @@ void main() {
           '-',
           previousResult: '-6',
         );
-        expect(res.expression, '(-6)-');
+        expect(res.expression, '-6-');
       });
 
-      test('minus continues a zero result: 3-3=0 then - gives 0-', () {
+      test('minus continues a 0 result: 5-5=0, then 0-3', () {
         final res = ExpressionBuilder.handleOperator(
           '',
           '-',
           previousResult: '0',
         );
         expect(res.expression, '0-');
+        expect(ExpressionBuilder.handleNumber(res.expression, '3').expression,
+            '0-3');
       });
 
-      test('minus with an empty (error) previous result does nothing', () {
+      test('minus with an empty (error) previous result starts a negative', () {
         final res = ExpressionBuilder.handleOperator(
           '',
           '-',
           previousResult: '',
         );
-        expect(res.expression, '');
+        expect(res.expression, '-');
       });
 
       test(
@@ -228,14 +261,15 @@ void main() {
         },
       );
 
-      test('minus after × replaces it, like other operators', () {
-        final res = ExpressionBuilder.handleOperator('5×', '-');
-
-        expect(res.expression, '5-');
+      test('minus after × or ÷ starts a negative operand: 5×-3', () {
+        expect(ExpressionBuilder.handleOperator('5×', '-').expression, '5×-');
+        expect(ExpressionBuilder.handleOperator('6÷', '-').expression, '6÷-');
+        expect(ExpressionBuilder.handleNumber('5×-', '3').expression,
+            '5×-3');
       });
 
       test('operator after incomplete negative expression clears it', () {
-        var res = ExpressionBuilder.handleOperator('(-', '+');
+        var res = ExpressionBuilder.handleOperator('-', '+');
         expect(res.expression, '');
 
         res = ExpressionBuilder.handleOperator('-', '+');
@@ -245,7 +279,7 @@ void main() {
       test(
         'operator after incomplete negative number replaces trailing operator',
         () {
-          final res = ExpressionBuilder.handleOperator('5+(-', '×');
+          final res = ExpressionBuilder.handleOperator('5+-', '×');
 
           expect(res.expression, '5×');
           expect(res.errorMessage, '');
@@ -259,7 +293,7 @@ void main() {
           previousResult: '-42',
         );
 
-        expect(res.expression, '(-42)+');
+        expect(res.expression, '-42+');
         expect(res.errorMessage, '');
       });
 
@@ -289,15 +323,15 @@ void main() {
       });
 
       test('handleDelete removes digit from parenthesized negative number', () {
-        var res = ExpressionBuilder.handleDelete('(-56)');
-        expect(res.expression, '(-5)');
+        var res = ExpressionBuilder.handleDelete('-56');
+        expect(res.expression, '-5');
 
-        res = ExpressionBuilder.handleDelete('(-5)');
+        res = ExpressionBuilder.handleDelete('-5');
         expect(res.expression, '');
       });
 
       test('handleDelete removes incomplete negative sign', () {
-        final res = ExpressionBuilder.handleDelete('5×(-');
+        final res = ExpressionBuilder.handleDelete('5×-');
 
         expect(res.expression, '5×');
       });
@@ -306,10 +340,6 @@ void main() {
         final res = ExpressionBuilder.handleDelete('5+12');
 
         expect(res.expression, '5+1');
-      });
-      test('handleClear returns empty', () {
-        final res = ExpressionBuilder.handleClear();
-        expect(res.expression, '');
       });
 
       test(
@@ -361,15 +391,16 @@ void main() {
       );
 
       test(
-        'handleToggleSign after operator toggles trailing negative sign',
+        'handleToggleSign right after an operator is ignored (iPhone)',
         () {
-          // 2× -> 2×(-
-          var res = ExpressionBuilder.handleToggleSign('2×');
-          expect(res.expression, '2×(-');
-
-          // 2×(- -> 2×
-          res = ExpressionBuilder.handleToggleSign('2×(-');
-          expect(res.expression, '2×');
+          expect(ExpressionBuilder.handleToggleSign('8×').expression, '8×');
+          expect(ExpressionBuilder.handleToggleSign('8×(').expression, '8×(');
+          // the next digit can then be flipped
+          final res = ExpressionBuilder.handleNumber('8×', '3');
+          expect(
+            ExpressionBuilder.handleToggleSign(res.expression).expression,
+            '8×(-3)',
+          );
         },
       );
 
@@ -385,7 +416,7 @@ void main() {
 
       test('handleToggleSign removes incomplete negative sign', () {
         var res = ExpressionBuilder.handleToggleSign('(-');
-        expect(res.expression, '');
+        expect(res.expression, '(');
 
         res = ExpressionBuilder.handleToggleSign('-');
         expect(res.expression, '');
@@ -396,7 +427,7 @@ void main() {
         () {
           final res = ExpressionBuilder.handleToggleSign('5×(-');
 
-          expect(res.expression, '5×');
+          expect(res.expression, '5×(');
         },
       );
 
@@ -566,7 +597,7 @@ void main() {
       test('older "(-9.9×10¹⁷)" text is read as a bracket and takes %', () {
         expect(
           ExpressionBuilder.handlePercentage('(-9.9×10¹⁷)').expression,
-          '((-9.9)×10¹⁷)%',
+          '(-9.9×10¹⁷)%',
         );
       });
     });
@@ -622,7 +653,7 @@ void main() {
     group('Paste', () {
       test('pastes into empty input as typed', () {
         expect(ExpressionBuilder.handlePaste('', '12+3').expression, '12+3');
-        expect(ExpressionBuilder.handlePaste('', '-5').expression, '(-5)');
+        expect(ExpressionBuilder.handlePaste('', '-5').expression, '-5');
         expect(ExpressionBuilder.handlePaste('', '9.9×10¹⁷').expression,
             '9.9×10¹⁷');
       });
@@ -632,8 +663,8 @@ void main() {
         expect(ExpressionBuilder.handlePaste('5', '3').expression, '53');
         expect(ExpressionBuilder.handlePaste('5', '-3').expression, '5-3');
         expect(ExpressionBuilder.handlePaste('5×', '-3').expression,
-            '5×(-3)');
-        expect(ExpressionBuilder.handlePaste('(-', '5').expression, '(-5)');
+            '5×-3');
+        expect(ExpressionBuilder.handlePaste('-', '5').expression, '-5');
       });
 
       test('accepts common spellings: *, /, x, spaces, separators, =', () {
@@ -641,7 +672,7 @@ void main() {
         expect(ExpressionBuilder.handlePaste('', '8/2').expression, '8÷2');
         expect(ExpressionBuilder.handlePaste('', '2 x 3 =').expression, '2×3');
         expect(ExpressionBuilder.handlePaste('', '1,024').expression, '1024');
-        expect(ExpressionBuilder.handlePaste('', '− 5').expression, '(-5)');
+        expect(ExpressionBuilder.handlePaste('', '− 5').expression, '-5');
         expect(ExpressionBuilder.handlePaste('', '.5').expression, '0.5');
       });
 
@@ -656,14 +687,14 @@ void main() {
         for (final (input, pasted, expected) in [
           ('5%', '8', '5%×8'),
           ('(2+3)', '4', '(2+3)×4'),
-          ('(-5)', '3', '(-53)'),
+          ('-5', '3', '-53'),
           ('7', '2(3)', '72×(3)'),
           ('5', '×3', '5×3'),
           ('5+', '×3', '5×3'),
           ('5²', '3', '5²'),
           ('7', ')', '7'),
-          ('2^', '-3', '2^(-3)'),
-          ('', '(-5+3)', '((-5)+3)'),
+          ('2^', '-3', '2^-3'),
+          ('', '(-5+3)', '(-5+3)'),
         ]) {
           final res = ExpressionBuilder.handlePaste(input, pasted);
           expect(res.expression, expected, reason: '$input + $pasted');
@@ -691,7 +722,7 @@ void main() {
         for (final (input, keys) in [
           ('5%', ['8']),
           ('(2+3)', ['4']),
-          ('(-5)', ['3']),
+          ('-5', ['3']),
           ('12', ['+', '3', '%', '(', '4']),
           ('', ['1', '.', '5', '×', '2']),
         ]) {
