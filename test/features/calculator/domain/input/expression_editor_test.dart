@@ -44,19 +44,19 @@ void main() {
     '5+': '5+5',
     '5+0': '5+5',
     '2^': '2^5',
-    '5^(-': '5^(-5)',
+    '5^-': '5^-5',
     '(': '(5',
     '2×(': '2×(5',
-    '(-': '(-5)',
-    '(-0)': '(-5)',
-    '(-1)': '(-15)',
-    '(-1.)': '(-1.5)',
-    '2×(-': '2×(-5)',
-    '((-': '((-5)',
+    '-': '-5',
+    '-0': '-5',
+    '-1': '-15',
+    '-1.': '-1.5',
+    '2×-': '2×-5',
+    '(-': '(-5',
     // ignored straight after a superscript power
     '5²': '5²',
     '9.9×10¹⁷': '9.9×10¹⁷',
-    '(-5²)': '(-5²)',
+    '-5²': '-5²',
     '(2+3)²': '(2+3)²',
     // after % or ) a new number is multiplied (as Google's calculator)
     '50%': '50%×5',
@@ -81,9 +81,9 @@ void main() {
     '5.5+2': '5.5+2.',
     '5+': '5+0.',
     '(': '(0.',
-    '(-': '(-0.)',
-    '(-5)': '(-5.)',
-    '(-5.)': '(-5.)',
+    '-': '-0.',
+    '-5': '-5.',
+    '-5.': '-5.',
     '5²': '5²',
     '9.9×10¹⁷': '9.9×10¹⁷',
     '50%': '50%×0.',
@@ -95,7 +95,7 @@ void main() {
       '': '',
       '5': '5+',
       '5.': '5.+',
-      '(-5)': '(-5)+',
+      '-5': '-5+',
       '5-': '5+',
       '5×': '5+',
       '5^': '5+',
@@ -109,26 +109,30 @@ void main() {
       '(': '(',
       '2×(': '2×(',
       // cancels a pending sign, then replaces the operator before it
-      '(-': '',
-      '5×(-': '5+',
-      '((-': '(',
+      '-': '',
+      '5×-': '5+',
+      '(-': '(',
     }, (tokens) => editor.appendOperator(tokens, CalcOperator.add));
 
-    table('- is always subtraction (negatives come from +/-)', {
-      '': '',
+    table('-', {
+      // where a number is expected it starts a negative number
+      '': '-',
+      '(': '(-',
+      '2×(': '2×(-',
+      '5×': '5×-',
+      '5÷': '5÷-',
+      '5^': '5^-',
+      '(2+3)^': '(2+3)^-',
+      // after a value it subtracts
       '5': '5-',
-      '(': '(',
-      '2×(': '2×(',
-      // replaces any operator, like + does
+      '(2+3)': '(2+3)-',
+      '50%': '50%-',
+      // after + or - it replaces
       '5+': '5-',
       '5-': '5-',
-      '5×': '5-',
-      '5÷': '5-',
-      '5^': '5-',
-      '(2+3)^': '(2+3)-',
-      // cancels a pending sign from +/-, then replaces the operator before it
-      '(-': '',
-      '5×(-': '5-',
+      // cancels a pending sign, then replaces the operator before it
+      '-': '',
+      '5×-': '5-',
     }, (tokens) => editor.appendOperator(tokens, CalcOperator.subtract));
 
     table('operators wait for an unfinished power (only ⁻)', {
@@ -159,12 +163,12 @@ void main() {
     '2^': '2^(',
     // after a value the multiplication is written out
     '2': '2×(',
-    '(-5)': '(-5)×(',
+    '-5': '-5×(',
     '(2+3)': '(2+3)×(',
     '5²': '5²×(',
     '50%': '50%×(',
     // a pending sign takes a number, not a bracket
-    '(-': '(-',
+    '-': '-',
   }, editor.appendOpenBracket);
 
   table('close bracket', {
@@ -173,7 +177,7 @@ void main() {
     '((2+3)': '((2+3))',
     '(5%': '(5%)',
     '(5²': '(5²)',
-    '((-5)': '((-5))',
+    '(-5': '(-5)',
     '2×(3+(4': '2×(3+(4)',
     // nothing to close, or the bracket would be empty or end in an operator
     '': '',
@@ -181,7 +185,7 @@ void main() {
     '(5)': '(5)',
     '(': '(',
     '(5+': '(5+',
-    '((-': '((-',
+    '(-': '(-',
   }, editor.appendCloseBracket);
 
   group('superscript (Ctrl+digit)', () {
@@ -190,7 +194,7 @@ void main() {
       '5²': '5²²',
       '5.': '5.²',
       '10': '10²',
-      '(-5)': '(-5²)',
+      '-5': '-5²',
       '(2+3)': '(2+3)²',
       '(2+3)²': '(2+3)²²',
       '9.9×10¹': '9.9×10¹²',
@@ -199,14 +203,14 @@ void main() {
       '': '',
       '5+': '5+',
       '(': '(',
-      '(-': '(-',
+      '-': '-',
       '50%': '50%',
     }, (tokens) => editor.appendSuperscript(tokens, '2'));
 
     table('-', {
       '5': '5⁻',
       '(2+3)': '(2+3)⁻',
-      '(-5)': '(-5⁻)',
+      '-5': '-5⁻',
       // only as the first character of the power
       '5²': '5²',
       '5⁻': '5⁻',
@@ -214,7 +218,7 @@ void main() {
       // no number or ) to raise
       '': '',
       '5+': '5+',
-      '(-': '(-',
+      '-': '-',
     }, (tokens) => editor.appendSuperscript(tokens, '-'));
 
     table('2 after ⁻', {
@@ -259,31 +263,40 @@ void main() {
   });
 
   table('toggle sign', {
-    // 0 stays 0: no "(-" on the empty display, no "-0"
+    // 0 stays 0: no "-" on the empty display, no "-0"
     '': '',
     '0': '0',
     '5+0': '5+0',
-    '(-': '',
-    '2×': '2×(-',
-    '2×(-': '2×',
-    '(': '((-',
-    '2^': '2^(-',
+    // +/- adds its sign in brackets and removes either form
     '42': '(-42)',
     '(-42)': '42',
+    '-42': '42',
     '5.25': '(-5.25)',
     '(-5.25)': '5.25',
     '0.': '(-0.)',
     '2×2': '2×(-2)',
     '2×(-2)': '2×2',
+    '2×-2': '2×2',
     '(-2)×2': '(-2)×(-2)',
+    '-2×2': '-2×(-2)',
     '5+3': '5+(-3)',
     '5-3': '5-(-3)',
     '5-(-3)': '5-3',
+    '5--3': '5-3',
     '5²': '(-5²)',
     '9.9×10¹⁷': '9.9×(-10¹⁷)',
+    // ignored with no number to flip (iPhone); a typed "-" is removed
+    '2×': '2×',
+    '(': '(',
+    '2×(': '2×(',
+    '2^': '2^',
+    '-': '',
+    '2×-': '2×',
+    '2×(-': '2×(',
     // flips the number the percent applies to
     '50%': '(-50)%',
     '(-50)%': '50%',
+    '-50%': '50%',
     '2+50%%': '2+(-50)%%',
     // a bracket's sign is not toggled
     '(2+3)': '(2+3)',
@@ -315,9 +328,9 @@ void main() {
     test('an operator appends to the result', () {
       for (final (result, expected) in [
         ('42', '42+'),
-        ('-42', '(-42)+'),
+        ('-42', '-42+'),
         ('9.99999998×10¹⁷', '9.99999998×10¹⁷+'),
-        ('-1.2×10⁻⁷', '(-1.2)×10⁻⁷+'),
+        ('-1.2×10⁻⁷', '-1.2×10⁻⁷+'),
         ('0', '0+'),
       ]) {
         final edit = continueWith(
@@ -336,7 +349,7 @@ void main() {
     test('% follows the typing rule on the result', () {
       for (final (result, expected) in [
         ('8', '8%'),
-        ('-8', '(-8)%'),
+        ('-8', '-8%'),
         ('1,234.5', '1234.5%'),
         ('9.9×10¹⁷', '9.9×10¹⁷%'),
       ]) {
@@ -360,7 +373,7 @@ void main() {
     '': '',
     '50': '50%',
     '50.': '50.%',
-    '(-5)': '(-5)%',
+    '-5': '-5%',
     '50%': '50%%',
     '(2+3)': '(2+3)%',
     // after a power too, as in GNOME Calculator
@@ -373,8 +386,8 @@ void main() {
     // no value to apply to
     '5+': '5+',
     '(': '(',
-    '(-': '(-',
-    '5×(-': '5×(-',
+    '-': '-',
+    '5×-': '5×-',
   }, editor.appendPercent);
 
   group('backspace', () {
@@ -387,19 +400,19 @@ void main() {
       '50%%': '50%',
       '5.': '5',
       '0.': '0',
-      '(-56)': '(-5)',
-      '(-5.)': '(-5)',
-      '(-5)': '',
-      '2×(-5)': '2×',
-      '(-': '',
-      '5×(-': '5×',
+      '-56': '-5',
+      '-5.': '-5',
+      '-5': '',
+      '2×-5': '2×',
+      '-': '',
+      '5×-': '5×',
       '(': '',
       '2×(': '2×',
       '(2+3)': '(2+3',
       // power digits first
       '5²³': '5²',
       '5²': '5',
-      '(-5²)': '(-5)',
+      '-5²': '-5',
       '(2+3)²': '(2+3)',
       '1.2×10⁻⁷': '1.2×10',
       '1.2×10⁻¹⁷': '1.2×10⁻¹',
@@ -434,12 +447,12 @@ void main() {
       ]);
     });
 
-    test('a negated power keeps its brackets', () {
-      expect(steps('2×(-10¹⁷)'), [
-        '2×(-10¹⁷)',
-        '2×(-10¹)',
-        '2×(-10)',
-        '2×(-1)',
+    test('a negated power goes back one character at a time', () {
+      expect(steps('2×-10¹⁷'), [
+        '2×-10¹⁷',
+        '2×-10¹',
+        '2×-10',
+        '2×-1',
         '2×',
         '2',
         '',
@@ -454,12 +467,12 @@ void main() {
       '(5': '(5)',
       '2×(3+(4': '2×(3+(4))',
       '(5)%': '(5)%',
-      '((-5)': '((-5))',
+      '(-5': '(-5)',
       '(5²': '(5²)',
       // unfinished input is left for the engine to report
       '(5+': '(5+',
       '(': '(',
-      '((-': '((-',
+      '(-': '(-',
     };
     cases.forEach((start, expected) {
       test('"$start" -> "$expected"', () {
@@ -529,7 +542,7 @@ void main() {
 
     test('operations: operators, percents and powers count', () {
       expect(editor.countOperations(read('')), 0);
-      expect(editor.countOperations(read('(-5)')), 0);
+      expect(editor.countOperations(read('-5')), 0);
       expect(editor.countOperations(read('(5)')), 0);
       expect(editor.countOperations(read('5²')), 1);
       expect(editor.countOperations(read('5²³')), 1);
@@ -537,7 +550,7 @@ void main() {
       expect(editor.countOperations(read('2^3')), 1);
       expect(editor.countOperations(read('9.9×10¹⁷')), 2);
       expect(editor.countOperations(read('5×10')), 1);
-      expect(editor.countOperations(read('5-(-3)')), 1);
+      expect(editor.countOperations(read('5--3')), 1);
       expect(editor.countOperations(read('200+10%%')), 3);
     });
 

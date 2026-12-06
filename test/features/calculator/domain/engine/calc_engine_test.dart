@@ -64,22 +64,26 @@ void main() {
       expectValue('2¹⁰', 1024);
       expectValue('10⁻²', 0.01);
       expectValue('5⁻²', 0.04);
-      expectValue('5^(-2)', 0.04);
+      expectValue('5^-2', 0.04);
       expectValue('(2+3)⁻¹', 0.2);
-      expectValue('5×(-2)', -10);
-      expectValue('6÷(-2)', -3);
-      expectValue('2^(-1)', 0.5);
+      expectValue('5×-2', -10);
+      expectValue('6÷-2', -3);
+      expectValue('2^-1', 0.5);
       expectValue('2^0.5', 1.4142135623730951);
       expectValue('4^0.5×3', 6);
       // right associative, above × and unary minus
       expectValue('2^3^2', 512);
       expectValue('2×3^2', 18);
-      // A typed leading - belongs to the number, as the display shows it:
-      // "-2^2" is read as (-2)^2.
-      expectValue('-2^2', 4);
-      expectValue('(-2²)', -4);
+      // Power binds tighter than the sign: -2^2 = -(2^2).
+      expectValue('-2^2', -4);
+      expectValue('-2²', -4);
       expectValue('(-2)^2', 4);
-      expectValue('(-5²)', -25);
+      expectValue('2×-2^2', -8);
+      expectValue('5--2^2', 9);
+      expectValue('-2^2+5', 1);
+      expectValue('-2^3^2', -512);
+      expectValue('2^-2^2', 0.0625);
+      expectValue('-5²', -25);
       expectValue('(2+3)²', 25);
       expectValue('(2+3)^2×2', 50);
       expectValue('2^(1+2)', 8);
@@ -88,7 +92,7 @@ void main() {
 
     group('negative base', () {
       expectValue('(-2)^3', -8);
-      expectValue('(-2)^(-1)', -0.5);
+      expectValue('(-2)^-1', -0.5);
       expectValue('(-2)^(4÷2)', 4);
       // Regression: math_expressions' own rewrite of x^(a/b) for a negative
       // x recursed until the stack overflowed (random-walk seeds 12, 43).
@@ -108,7 +112,7 @@ void main() {
       test('the random-walk expressions that overflowed now evaluate', () {
         for (final input in [
           '(-1)^(1÷1)',
-          '8013%×9÷9⁰⁷⁰²^(-2)-(-2)%×(-84)^7%',
+          '8013%×9÷9⁰⁷⁰²^-2--2%×(-84)^7%',
         ]) {
           expect(() => evaluate(input), returnsNormally, reason: input);
         }
@@ -123,23 +127,23 @@ void main() {
     });
 
     group('negative numbers', () {
-      expectValue('(-2)×(-2)', 4);
-      expectValue('5-(-3)', 8);
-      expectValue('10÷(-2)', -5);
+      expectValue('-2×-2', 4);
+      expectValue('5--3', 8);
+      expectValue('10÷-2', -5);
       expectValue('-5+2', -3);
       expectValue('-5×2', -10);
       expectValue('5×-3', -15);
       expectValue('5--3', 8);
-      expectValue('5-(-5)', 10);
-      expectValue('(-5)×(-5)', 25);
-      expectValue('(-0)', 0);
+      expectValue('5--5', 10);
+      expectValue('-5×-5', 25);
+      expectValue('-0', 0);
     });
 
     group('percent', () {
       // Full table in percent_resolver_test.dart.
       expectValue('200+10%', 220);
       expectValue('200×50%', 100);
-      expectValue('(-5)%', -0.05);
+      expectValue('-5%', -0.05);
     });
 
     group('scientific numbers', () {

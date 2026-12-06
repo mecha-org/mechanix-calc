@@ -29,6 +29,9 @@ class CalculatorState extends Equatable {
     this.history = const [],
   });
 
+  /// Nothing calculated since start or AC: the display shows the starting 0.
+  bool get isInitial => expression.isEmpty;
+
   CalculatorState copyWith({
     String? expression,
     String? result,

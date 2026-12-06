@@ -21,6 +21,8 @@ void main() {
       NumberInput(mantissa, power: power);
   NumberInput neg(String mantissa, {String power = ''}) =>
       NumberInput(mantissa, power: power, negative: true);
+  NumberInput bracketed(String mantissa, {String power = ''}) =>
+      NumberInput(mantissa, power: power, negative: true, bracketed: true);
 
   group('ExpressionReader.read', () {
     final cases = <String, List<InputToken>>{
@@ -36,23 +38,28 @@ void main() {
       '5+': [n('5'), add],
       '50%': [n('50'), percent],
       '50%%+1': [n('50'), percent, percent, add, n('1')],
-      '(-5)': [neg('5')],
-      '(-5.25)': [neg('5.25')],
-      '2×(-5)%': [n('2'), multiply, neg('5'), percent],
-      '(-': [pending],
-      '2×(-': [n('2'), multiply, pending],
+      '-5': [neg('5')],
+      '-5.25': [neg('5.25')],
+      '2×-5%': [n('2'), multiply, neg('5'), percent],
+      '-': [pending],
+      '2×-': [n('2'), multiply, pending],
       // brackets, complete or still open
       '(': [open],
       '(5)': [open, n('5'), close],
       '2×(3+4)': [n('2'), multiply, open, n('3'), add, n('4'), close],
       '2×(3+4': [n('2'), multiply, open, n('3'), add, n('4')],
-      '((-': [open, pending],
-      '((-5)': [open, neg('5')],
+      '(-': [open, pending],
+      '(-5': [open, neg('5')],
+      // "(-N)" is a number signed with +/-
+      '(-5)': [bracketed('5')],
+      '2×(-5)%': [n('2'), multiply, bracketed('5'), percent],
+      '(-5²)': [bracketed('5', power: '2')],
+      '(-5)²': [open, neg('5'), const RightParenthesisInput(power: '2')],
       '(-5+3)': [open, neg('5'), add, n('3'), close],
       // superscript powers
       '5²': [n('5', power: '2')],
       '5²³': [n('5', power: '23')],
-      '(-5²)': [neg('5', power: '2')],
+      '-5²': [neg('5', power: '2')],
       '(2+3)²': [open, n('2'), add, n('3'), RightParenthesisInput(power: '2')],
       '9.9×10¹⁷': [n('9.9'), multiply, n('10', power: '17')],
       '1.2×10⁻⁷': [n('1.2'), multiply, n('10', power: '-7')],
@@ -62,13 +69,10 @@ void main() {
       '9.9×10⁻': [n('9.9'), multiply, n('10', power: '-')],
       '9.9×10': [n('9.9'), multiply, n('10')],
       // forms from results and older versions
-      '-5': [neg('5')],
-      '-': [pending],
       '-9.9×10¹⁷': [neg('9.9'), multiply, n('10', power: '17')],
       '5×-3': [n('5'), multiply, neg('3')],
       '5--3': [n('5'), subtract, neg('3')],
-      '(-0.': [neg('0.')],
-      '(-5': [neg('5')],
+      '(-0.': [open, neg('0.')],
       '1,234,567': [n('1234567')],
     };
 
@@ -141,32 +145,37 @@ void main() {
       '5',
       '0.',
       '5.5+2.',
-      '(-5)',
-      '(-0.)',
-      '(-',
-      '2×(-',
-      '2×(-5)%%-3÷4',
+      '-5',
+      '-0.',
+      '-',
+      '2×-',
+      '2×-5%%-3÷4',
       '(',
-      '((-',
-      '2×((-5)+3)',
+      '(-',
+      '2×(-5+3)',
       '2^(1+2)',
       '5²×(2+3)²%',
-      '(-5²)',
+      '-5²',
       '5⁻',
-      '5^(-2)',
+      '5^-2',
+      '-2^2',
+      '(-2)^2',
+      '(-5)',
+      '2×(-5)%',
+      '(-5²)',
+      '(-5)²',
       '9.9×10¹⁷',
-      '(-1.2)×10⁻⁷',
+      '-1.2×10⁻⁷',
       '200+10%+',
     ]) {
       test('"$text"', () => expect(renderer.render(reader.read(text)), text));
     }
   });
 
-  test('older forms are rendered in the current form', () {
-    expect(renderer.render(reader.read('-5')), '(-5)');
-    expect(renderer.render(reader.read('-')), '(-');
-    expect(renderer.render(reader.read('(-0.')), '(-0.)');
+  test('brackets are kept; ASCII operators use display symbols', () {
+    expect(renderer.render(reader.read('(-5)')), '(-5)');
+    expect(renderer.render(reader.read('(-0.')), '(-0.');
     expect(renderer.render(reader.read('2*3/4')), '2×3÷4');
-    expect(renderer.render(reader.read('(-9.9×10¹⁷)')), '((-9.9)×10¹⁷)');
+    expect(renderer.render(reader.read('(-9.9×10¹⁷)')), '(-9.9×10¹⁷)');
   });
 }

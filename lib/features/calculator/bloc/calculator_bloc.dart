@@ -63,7 +63,7 @@ class CalculatorBloc extends Bloc<CalculatorEvent, CalculatorState> {
         ),
       );
     } on FormatException {
-      // Malformed or unfinished input, e.g. "5++5", "5×" or "(-". The reader
+      // Malformed or unfinished input, e.g. "5++5", "5×" or "-". The reader
       // and the math_expressions parser (ParserException) both throw this.
       _emitInvalid(emit, expressionToEvaluate);
     } catch (_) {

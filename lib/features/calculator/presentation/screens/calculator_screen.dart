@@ -52,18 +52,19 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     _errorMessageNotifier.value = res.errorMessage;
   }
 
-  /// The result an operator, `%` or +/- continues on empty input. Null
-  /// before any calculation and after AC (no calculated expression yet), so
-  /// the "0" shown there is not continued.
-  String? get _previousResult {
-    final state = context.read<CalculatorBloc>().state;
-    return state.expression.isEmpty ? null : state.result;
-  }
+  /// The value shown, which an operator, `%` or +/- continues on empty
+  /// input (`×5` -> `0×5`). Empty after an error.
+  String? get _previousResult => context.read<CalculatorBloc>().state.result;
 
   void _onOperatorPressed(String operator) {
     if (_hasFatalError) {
+      // Start again from empty input, with the usual rule: `-` starts a
+      // negative number, other operators need a value first.
       _errorMessageNotifier.value = '';
-      _expressionNotifier.value = '';
+      _expressionNotifier.value = ExpressionBuilder.handleOperator(
+        '',
+        operator,
+      ).expression;
       context.read<CalculatorBloc>().add(const ClearPressed());
       return;
     }
@@ -71,6 +72,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       _expressionNotifier.value,
       operator,
       previousResult: _previousResult,
+      atStart: context.read<CalculatorBloc>().state.isInitial,
     );
     _expressionNotifier.value = res.expression;
     _errorMessageNotifier.value = res.errorMessage;

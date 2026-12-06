@@ -2,8 +2,8 @@ import 'package:mechanix_calculator/features/calculator/domain/input/calc_operat
 import 'package:mechanix_calculator/features/calculator/domain/input/input_token.dart';
 import 'package:mechanix_calculator/features/calculator/domain/input/superscript.dart';
 
-/// Reads display text back into [InputToken]s: a history entry, a previous
-/// result, or text from before tokens were stored.
+/// Reads display text into [InputToken]s: the input on each key press, a
+/// history entry, a previous result or the expression to evaluate.
 class ExpressionReader {
   const ExpressionReader();
 
@@ -28,29 +28,15 @@ class ExpressionReader {
     while (position < text.length) {
       final char = text[position];
 
-      // Negative number: "(-5)", "(-5²)", "(-" or "(-0." at the very end.
-      if (text.startsWith('(-', position) && expectsValue()) {
-        final (number, end) = _readNumber(text, position + 2);
-        if (number == null && end == text.length) {
-          tokens.add(const NumberInput.pendingSign());
-          position = end;
-          continue;
-        }
-        if (number != null && end == text.length) {
-          tokens.add(number.copyWith(negative: true));
-          position = end;
-          continue;
-        }
-        if (number != null && text[end] == ')') {
-          tokens.add(number.copyWith(negative: true));
-          position = end + 1;
-          continue;
-        }
-        // Otherwise "(" opens a group, e.g. "(-5+3)".
-      }
-
       if (char == '(') {
         if (!expectsValue()) fail('Expected an operator');
+        final signed = _readBracketedNumber(text, position);
+        if (signed != null) {
+          final (number, end) = signed;
+          tokens.add(number);
+          position = end;
+          continue;
+        }
         tokens.add(const LeftParenthesisInput());
         openBrackets++;
         position++;
@@ -114,6 +100,18 @@ class ExpressionReader {
     } on FormatException {
       return null;
     }
+  }
+
+  /// A +/- number (`(-5)`, `(-5²)`) at [start] and the position after it;
+  /// null otherwise, including `(-5)²`.
+  static (NumberInput, int)? _readBracketedNumber(String text, int start) {
+    if (!text.startsWith('(-', start)) return null;
+    final (number, end) = _readNumber(text, start + 2);
+    if (number == null || !text.startsWith(')', end)) return null;
+    if (Superscript.typedPowerPattern.matchAsPrefix(text, end + 1) != null) {
+      return null;
+    }
+    return (number.copyWith(negative: true, bracketed: true), end + 1);
   }
 
   /// A number with its optional superscript power, or null (and [start])
