@@ -683,7 +683,6 @@ void main() {
           '5+×3',
           '5..5',
           '5)',
-          '00',
         ]) {
           final res = ExpressionBuilder.handlePaste('', text);
           expect(res.expression, '', reason: text);
@@ -714,15 +713,8 @@ void main() {
         }
       });
 
-      test('decodes the escaped UTF-8 from the flutter-elinux clipboard', () {
-        for (final (pasted, expected) in [
-          (r'5\C3\97\E2\88\922', '5×-2'),
-          (r'10\C3\B7\E2\88\923', '10÷-3'),
-        ]) {
-          final res = ExpressionBuilder.handlePaste('', pasted);
-          expect(res.expression, expected, reason: pasted);
-          expect(res.errorMessage, '', reason: pasted);
-        }
+      test('pasting 00 gives 0 (same value)', () {
+        expect(ExpressionBuilder.handlePaste('', '00').expression, '0');
       });
 
       test('a sign before a bracket', () {

@@ -519,6 +519,22 @@ void main() {
     });
   });
 
+  test('reports keys it ignores or that replace input (dropped)', () {
+    expect(editor.appendDigit(read('5'), '3').dropped, isFalse);
+    expect(editor.appendOperator(read('5'), CalcOperator.add).dropped, isFalse);
+    expect(
+      editor.appendOperator(read('5+'), CalcOperator.multiply).dropped,
+      isTrue,
+    );
+    expect(
+      editor.appendOperator(read('5×-'), CalcOperator.add).dropped,
+      isTrue,
+    );
+    expect(editor.appendCloseBracket(read('7')).dropped, isTrue);
+    expect(editor.appendDecimalPoint(read('5.5')).dropped, isTrue);
+    expect(editor.appendDigit(read('5²'), '3').dropped, isTrue);
+  });
+
   group('limits', () {
     test('15 digits are allowed, the 16th is refused', () {
       final fifteen = editor.appendDigit(read('1' * 14), '1');

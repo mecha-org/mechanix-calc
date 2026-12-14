@@ -382,10 +382,7 @@ class _DisplayPanelSection extends StatelessWidget {
                   expression: expression,
                   calculatedExpression: state.expression,
                   result: state.result,
-                  errorMessage: _shownError(
-                    errorMessage,
-                    state.errorMessage,
-                  ),
+                  errorMessage: _shownError(errorMessage, state.errorMessage),
                   history: state.history,
                   isHistoryOpen: false,
                   contextMenuItems: contextMenuItems,

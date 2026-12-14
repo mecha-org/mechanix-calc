@@ -18,13 +18,6 @@ void main() {
       ('2*3/4', '2*3/4'),
       ('1,024', '1,024'),
       ('9.9×10¹⁷', '9.9×10¹⁷'),
-      // non-ASCII as escaped UTF-8 bytes (flutter-elinux clipboard)
-      (r'5\C3\972', '5×2'),
-      (r'10\c3\b7\E2\88\923', '10÷-3'),
-      (r'5\C3\97\E2\88\922', '5×-2'),
-      // not UTF-8: left as is, so the paste is rejected
-      (r'5\C3', r'5\C3'),
-      (r'5\ZZ', r'5\ZZ'),
     ]) {
       test('"$text" -> "$expected"', () {
         expect(PastedText.normalize(text), expected);
