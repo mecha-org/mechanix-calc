@@ -106,10 +106,12 @@ class ExpressionEditor {
 
   EditResult appendOpenBracket(List<InputToken> tokens) =>
       switch (tokens.lastOrNull) {
-        null || OperatorInput() || LeftParenthesisInput() => _append(tokens, [
+        null ||
+        OperatorInput() ||
+        LeftParenthesisInput() ||
+        NumberInput(isPendingSign: true) => _append(tokens, [
           const LeftParenthesisInput(),
         ]),
-        NumberInput(isPendingSign: true) ||
         NumberInput(power: '-') ||
         RightParenthesisInput(power: '-') => EditResult(tokens),
         NumberInput() || RightParenthesisInput() || PercentInput() => _append(
@@ -120,7 +122,7 @@ class ExpressionEditor {
 
   EditResult appendCloseBracket(List<InputToken> tokens) =>
       openBrackets(tokens) > 0 && _endsWithValue(tokens)
-      ? _checked(tokens, _closed(tokens))
+      ? _append(tokens, [const RightParenthesisInput()])
       : EditResult(tokens);
 
   /// Ctrl+digit or Ctrl+`-`: extends the superscript power of the last
@@ -147,24 +149,15 @@ class ExpressionEditor {
   EditResult toggleSign(List<InputToken> tokens) => switch (tokens.lastOrNull) {
     null || OperatorInput() || LeftParenthesisInput() => EditResult(tokens),
     NumberInput(isPendingSign: true) => EditResult(_withoutLast(tokens)),
-    final NumberInput number when _isPlainZero(number) => EditResult(tokens),
-    final NumberInput number => _replaceLastChecked(tokens, _toggled(number)),
-    RightParenthesisInput() => EditResult(tokens),
-    PercentInput() => _toggleNumberBeforePercent(tokens),
+    PercentInput() => _toggleAt(
+      tokens,
+      tokens.lastIndexWhere((t) => t is! PercentInput),
+    ),
+    _ => _toggleAt(tokens, tokens.length - 1),
   };
 
   /// +/- on a previous result: `8` -> `(-8)`, `9.9×10¹⁷` -> `(-9.9)×10¹⁷`.
-  EditResult negateResult(List<InputToken> result) =>
-      switch (result.firstOrNull) {
-        final NumberInput number when _isPlainZero(number) => EditResult(
-          result,
-        ),
-        final NumberInput number => _checked(result, [
-          _toggled(number),
-          ...result.skip(1),
-        ]),
-        _ => EditResult(result),
-      };
+  EditResult negateResult(List<InputToken> result) => _toggleAt(result, 0);
 
   /// `%` applies to the finished value before it, including one with a
   /// power, as in GNOME Calculator: `5²%`, `9.9×10¹⁷%` (= 9.9×10¹⁵).
@@ -207,14 +200,14 @@ class ExpressionEditor {
 
   /// Closes every open bracket, for `=`: `2×(3+4` -> `2×(3+4)`. Input that
   /// does not end with a value is returned unchanged.
-  List<InputToken> closeBrackets(List<InputToken> tokens) {
-    if (!_endsWithValue(tokens)) return tokens;
-    var closed = tokens;
-    for (var open = openBrackets(tokens); open > 0; open--) {
-      closed = _closed(closed);
-    }
-    return closed;
-  }
+  List<InputToken> closeBrackets(List<InputToken> tokens) =>
+      _endsWithValue(tokens)
+      ? [
+          ...tokens,
+          for (var i = 0; i < openBrackets(tokens); i++)
+            const RightParenthesisInput(),
+        ]
+      : tokens;
 
   int openBrackets(List<InputToken> tokens) =>
       tokens.whereType<LeftParenthesisInput>().length -
@@ -260,38 +253,45 @@ class ExpressionEditor {
   EditResult _replaceLastChecked(List<InputToken> tokens, InputToken token) =>
       _checked(tokens, [..._withoutLast(tokens), token]);
 
-  EditResult _toggleNumberBeforePercent(List<InputToken> tokens) {
-    final index = tokens.lastIndexWhere((t) => t is! PercentInput);
-    if (index < 0 || tokens[index] is! NumberInput) return EditResult(tokens);
-    final number = tokens[index] as NumberInput;
-    return _checked(tokens, [
-      ...tokens.sublist(0, index),
-      _toggled(number),
-      ...tokens.sublist(index + 1),
-    ]);
+  /// +/- on the value at [index]: `5` -> `(`, `-5`, `)`; `(-5)` or `-5` ->
+  /// `5`. A bracket of anything else, a plain 0 or a lone sign is left alone.
+  EditResult _toggleAt(List<InputToken> tokens, int index) {
+    if (index < 0 || index >= tokens.length) return EditResult(tokens);
+    final before = tokens.sublist(0, index);
+    final after = tokens.sublist(index + 1);
+    return switch (tokens[index]) {
+      RightParenthesisInput(hasPower: false) when index >= 2 => switch ((
+        tokens[index - 2],
+        tokens[index - 1],
+      )) {
+        (LeftParenthesisInput(), final NumberInput n)
+            when n.negative && !n.isPendingSign =>
+          _checked(tokens, [
+            ...tokens.sublist(0, index - 2),
+            n.copyWith(negative: false),
+            ...after,
+          ]),
+        _ => EditResult(tokens),
+      },
+      // A lone sign, a plain 0, or a power still being typed (`5⁻`).
+      final NumberInput n
+          when n.isPendingSign || _isPlainZero(n) || n.power == '-' =>
+        EditResult(tokens),
+      final NumberInput n when n.negative => _checked(tokens, [
+        ...before,
+        n.copyWith(negative: false),
+        ...after,
+      ]),
+      final NumberInput n => _checked(tokens, [
+        ...before,
+        const LeftParenthesisInput(),
+        n.copyWith(negative: true),
+        const RightParenthesisInput(),
+        ...after,
+      ]),
+      _ => EditResult(tokens),
+    };
   }
-
-  /// [tokens] with one more `)`; `(`, `-5`, `)` becomes the +/- number
-  /// `(-5)`, which is what its text reads back as.
-  static List<InputToken> _closed(List<InputToken> tokens) {
-    final last = tokens.lastOrNull;
-    final opensSign =
-        last is NumberInput &&
-        last.negative &&
-        !last.bracketed &&
-        tokens.length >= 2 &&
-        tokens[tokens.length - 2] is LeftParenthesisInput;
-    return opensSign
-        ? [
-            ...tokens.sublist(0, tokens.length - 2),
-            last.copyWith(bracketed: true),
-          ]
-        : [...tokens, const RightParenthesisInput()];
-  }
-
-  /// The +/- sign: added in brackets, removed in either form.
-  static NumberInput _toggled(NumberInput number) =>
-      number.copyWith(negative: !number.negative, bracketed: !number.negative);
 
 
 

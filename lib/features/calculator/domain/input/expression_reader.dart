@@ -29,14 +29,9 @@ class ExpressionReader {
       final char = text[position];
 
       if (char == '(') {
-        if (!expectsValue()) fail('Expected an operator');
-        final signed = _readBracketedNumber(text, position);
-        if (signed != null) {
-          final (number, end) = signed;
-          tokens.add(number);
-          position = end;
-          continue;
-        }
+        final last = tokens.lastOrNull;
+        final afterSign = last is NumberInput && last.isPendingSign;
+        if (!expectsValue() && !afterSign) fail('Expected an operator');
         tokens.add(const LeftParenthesisInput());
         openBrackets++;
         position++;
@@ -55,10 +50,12 @@ class ExpressionReader {
         continue;
       }
 
-      // "-5" / "-" where a value is expected.
+      // "-5", "-(" or "-" where a value is expected.
       if (char == '-' && expectsValue()) {
         final (number, end) = _readNumber(text, position + 1);
-        if (number == null && end != text.length) fail('Expected a number');
+        if (number == null && end != text.length && text[end] != '(') {
+          fail('Expected a number');
+        }
         tokens.add(
           number?.copyWith(negative: true) ?? const NumberInput.pendingSign(),
         );
@@ -100,18 +97,6 @@ class ExpressionReader {
     } on FormatException {
       return null;
     }
-  }
-
-  /// A +/- number (`(-5)`, `(-5²)`) at [start] and the position after it;
-  /// null otherwise, including `(-5)²`.
-  static (NumberInput, int)? _readBracketedNumber(String text, int start) {
-    if (!text.startsWith('(-', start)) return null;
-    final (number, end) = _readNumber(text, start + 2);
-    if (number == null || !text.startsWith(')', end)) return null;
-    if (Superscript.typedPowerPattern.matchAsPrefix(text, end + 1) != null) {
-      return null;
-    }
-    return (number.copyWith(negative: true, bracketed: true), end + 1);
   }
 
   /// A number with its optional superscript power, or null (and [start])

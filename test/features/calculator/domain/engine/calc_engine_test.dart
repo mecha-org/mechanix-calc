@@ -78,6 +78,12 @@ void main() {
       expectValue('-2^2', -4);
       expectValue('-2²', -4);
       expectValue('(-2)^2', 4);
+      expectValue('(-5)²', 25);
+      expectValue('-(2+3)', -5);
+      expectValue('-(2+3)²', -25);
+      expectValue('2×-(3+4)', -14);
+      expectValue('5--(1+2)', 8);
+      expectValue('(-5²)', -25);
       expectValue('2×-2^2', -8);
       expectValue('5--2^2', 9);
       expectValue('-2^2+5', 1);

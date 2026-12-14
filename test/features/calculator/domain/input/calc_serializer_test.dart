@@ -25,13 +25,18 @@ void main() {
       '2×-5': 'n0*(-n1)',
       '5--3': 'n0-(-n1)',
       '-5+2': '(-n0)+n1',
-      // +/- (bracketed) sign: a group of its own
-      '(-5)': '(-n0)',
-      '(-5²)': '(-(n0^n1))',
-      '(-5)^2': '(-n0)^n1',
-      '2×(-5)': 'n0*(-n1)',
+      // +/- gives real brackets
+      '(-5)': '((-n0))',
+      '(-5²)': '((-(n0^n1)))',
+      '(-5)²': '((-n0))^n1',
+      '(-5)^2': '((-n0))^n1',
+      '2×(-5)': 'n0*((-n1))',
       // power binds tighter than the sign: the sign covers the power chain
       '-2^2': '(-n0^n1)',
+      // a sign before a bracket covers the bracket and its power
+      '-(2+3)': '(-(n0+n1))',
+      '-(2+3)²': '(-(n0+n1)^n2)',
+      '2×-(3+4)': 'n0*(-(n1+n2))',
       '-2^2+1': '(-n0^n1)+n2',
       '-2^3^2': '(-n0^n1^n2)',
       '-2^(1+2)×3': '(-n0^(n1+n2))*n3',

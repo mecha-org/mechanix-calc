@@ -21,8 +21,6 @@ void main() {
       NumberInput(mantissa, power: power);
   NumberInput neg(String mantissa, {String power = ''}) =>
       NumberInput(mantissa, power: power, negative: true);
-  NumberInput bracketed(String mantissa, {String power = ''}) =>
-      NumberInput(mantissa, power: power, negative: true, bracketed: true);
 
   group('ExpressionReader.read', () {
     final cases = <String, List<InputToken>>{
@@ -50,12 +48,14 @@ void main() {
       '2×(3+4': [n('2'), multiply, open, n('3'), add, n('4')],
       '(-': [open, pending],
       '(-5': [open, neg('5')],
-      // "(-N)" is a number signed with +/-
-      '(-5)': [bracketed('5')],
-      '2×(-5)%': [n('2'), multiply, bracketed('5'), percent],
-      '(-5²)': [bracketed('5', power: '2')],
+      // +/- gives real brackets
+      '(-5)': [open, neg('5'), close],
+      '2×(-5)%': [n('2'), multiply, open, neg('5'), close, percent],
+      '(-5²)': [open, neg('5', power: '2'), close],
       '(-5)²': [open, neg('5'), const RightParenthesisInput(power: '2')],
       '(-5+3)': [open, neg('5'), add, n('3'), close],
+      '-(2+3)': [pending, open, n('2'), add, n('3'), close],
+      '2×-(': [n('2'), multiply, pending, open],
       // superscript powers
       '5²': [n('5', power: '2')],
       '5²³': [n('5', power: '23')],

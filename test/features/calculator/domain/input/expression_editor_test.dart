@@ -167,8 +167,9 @@ void main() {
     '(2+3)': '(2+3)×(',
     '5²': '5²×(',
     '50%': '50%×(',
-    // a pending sign takes a number, not a bracket
-    '-': '-',
+    // a sign before a bracket negates it
+    '-': '-(',
+    '2×-': '2×-(',
   }, editor.appendOpenBracket);
 
   table('close bracket', {
@@ -187,6 +188,40 @@ void main() {
     '(5+': '(5+',
     '(-': '(-',
   }, editor.appendCloseBracket);
+
+  group('+/- then a power squares the bracket: (-5)² = 25', () {
+    List<InputToken> press(List<EditResult Function(List<InputToken>)> keys) {
+      var tokens = <InputToken>[];
+      for (final key in keys) {
+        tokens = key(tokens).tokens;
+      }
+      return tokens;
+    }
+
+    EditResult digit(List<InputToken> t, String d) => editor.appendDigit(t, d);
+    EditResult square(List<InputToken> t) => editor.appendSuperscript(t, '2');
+
+    test('( - 5 ) Ctrl+2', () {
+      final tokens = press([
+        editor.appendOpenBracket,
+        (t) => editor.appendOperator(t, CalcOperator.subtract),
+        (t) => digit(t, '5'),
+        editor.appendCloseBracket,
+        square,
+      ]);
+      expect(render(tokens), '(-5)²');
+    });
+
+    test('5 +/- Ctrl+2', () {
+      final tokens = press([(t) => digit(t, '5'), editor.toggleSign, square]);
+      expect(render(tokens), '(-5)²');
+    });
+
+    test('a digit after a +/- number gets ×', () {
+      final tokens = press([(t) => digit(t, '5'), editor.toggleSign]);
+      expect(render(editor.appendDigit(tokens, '6').tokens), '(-5)×6');
+    });
+  });
 
   group('superscript (Ctrl+digit)', () {
     table('2', {
@@ -284,6 +319,9 @@ void main() {
     '5-(-3)': '5-3',
     '5--3': '5-3',
     '5²': '(-5²)',
+    // not while a power is still being typed
+    '5⁻': '5⁻',
+    '2×5⁻': '2×5⁻',
     '9.9×10¹⁷': '9.9×(-10¹⁷)',
     // ignored with no number to flip (iPhone); a typed "-" is removed
     '2×': '2×',
@@ -500,9 +538,11 @@ void main() {
     test('digit limit applies per number', () {
       expect(editor.appendDigit(read('${'1' * 15}+'), '1').error, isNull);
       expect(
-        editor.appendDigit(read('(-${'1' * 15})'), '1').error,
+        editor.appendDigit(read('2×-${'1' * 15}'), '1').error,
         InputLimitError.maxDigits,
       );
+      // after a closed bracket a digit starts a new number: (-111…)×1
+      expect(editor.appendDigit(read('(-${'1' * 15})'), '1').error, isNull);
     });
 
     test('20 operations are allowed, the 21st is refused', () {

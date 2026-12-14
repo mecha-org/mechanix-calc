@@ -109,7 +109,7 @@ void main() {
         );
       });
 
-      test('a typed leading - is shown bracketed once a digit follows', () {
+      test('a typed leading - stays bare once a digit follows', () {
         expect(ExpressionBuilder.handleNumber('-', '5').expression, '-5');
       });
     });
@@ -676,6 +676,21 @@ void main() {
         expect(ExpressionBuilder.handlePaste('', '.5').expression, '0.5');
       });
 
+      test('rejects a paste the keypad would change: exact value or error',
+          () {
+        for (final text in [
+          '5--3', // the second - would replace the first (5-3 = 2, not 8)
+          '5+×3',
+          '5..5',
+          '5)',
+          '00',
+        ]) {
+          final res = ExpressionBuilder.handlePaste('', text);
+          expect(res.expression, '', reason: text);
+          expect(res.errorMessage, invalidPasteErrorMessage, reason: text);
+        }
+      });
+
       test('a copied result pastes back to the same value', () {
         for (final result in ['1,024', '-42', '9.9×10¹⁷', '1.2×10⁻⁷']) {
           final pasted = ExpressionBuilder.handlePaste('', result);
@@ -690,15 +705,44 @@ void main() {
           ('-5', '3', '-53'),
           ('7', '2(3)', '72×(3)'),
           ('5', '×3', '5×3'),
-          ('5+', '×3', '5×3'),
-          ('5²', '3', '5²'),
-          ('7', ')', '7'),
           ('2^', '-3', '2^-3'),
           ('', '(-5+3)', '(-5+3)'),
         ]) {
           final res = ExpressionBuilder.handlePaste(input, pasted);
           expect(res.expression, expected, reason: '$input + $pasted');
           expect(res.errorMessage, '', reason: '$input + $pasted');
+        }
+      });
+
+      test('decodes the escaped UTF-8 from the flutter-elinux clipboard', () {
+        for (final (pasted, expected) in [
+          (r'5\C3\97\E2\88\922', '5×-2'),
+          (r'10\C3\B7\E2\88\923', '10÷-3'),
+        ]) {
+          final res = ExpressionBuilder.handlePaste('', pasted);
+          expect(res.expression, expected, reason: pasted);
+          expect(res.errorMessage, '', reason: pasted);
+        }
+      });
+
+      test('a sign before a bracket', () {
+        for (final text in ['-(2+3)', '2×-(3+4)']) {
+          final res = ExpressionBuilder.handlePaste('', text);
+          expect(res.expression, text, reason: text);
+          expect(res.errorMessage, '', reason: text);
+        }
+      });
+
+      test('rejects where the keypad would change the paste at the join', () {
+        for (final (input, pasted) in [
+          ('5+', '×3'), // × would replace +
+          ('5²', '3'), // a digit after a power is ignored
+          ('7', ')'), // nothing to close
+        ]) {
+          final res = ExpressionBuilder.handlePaste(input, pasted);
+          expect(res.expression, input, reason: '$input + $pasted');
+          expect(res.errorMessage, invalidPasteErrorMessage,
+              reason: '$input + $pasted');
         }
       });
 

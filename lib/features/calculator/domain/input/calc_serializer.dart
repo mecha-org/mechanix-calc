@@ -38,9 +38,9 @@ class CalcSerializer {
     int? valueStart;
     final openGroups = <int>[];
 
-    // A typed sign covers its power chain: `-2^2` = -4. Each entry is the
-    // bracket depth of an open `(-`, closed at the next non-`^` operator,
-    // `%`, `)` or the end. Also lets a sign follow `^` (`2^-1`).
+    // A typed sign covers its power chain: `-2^2` = -4, `-(2+3)²` = -25.
+    // Each entry is the bracket depth of an open `(-`, closed at the next
+    // non-`^` operator, `%`, `)` or the end. Also lets a sign follow `^`.
     final negativeGroups = <int>[];
 
     void closeNegatives() {
@@ -51,18 +51,19 @@ class CalcSerializer {
       }
     }
 
-    for (final token in tokens) {
+    for (final (index, token) in tokens.indexed) {
       switch (token) {
+        // A sign before a bracket: `-(2+3)`.
+        case NumberInput(isPendingSign: true)
+            when tokens.elementAtOrNull(index + 1) is LeftParenthesisInput:
+          negativeGroups.add(openGroups.length);
+          parts.add('(-');
+
         case NumberInput(isPendingSign: true):
           throw const FormatException('Expected a number after "-"');
 
         case NumberInput(power: '-') || RightParenthesisInput(power: '-'):
           throw const FormatException('Expected a digit in the power');
-
-        // A +/- number is its own group: `(-2)^2` = 4.
-        case final NumberInput number when number.bracketed:
-          valueStart = parts.length;
-          parts.add('(-${_number(number, bind)})');
 
         case final NumberInput number:
           valueStart = parts.length;
