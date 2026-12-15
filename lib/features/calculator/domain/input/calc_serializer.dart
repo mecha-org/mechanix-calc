@@ -1,3 +1,4 @@
+import 'package:mechanix_calculator/features/calculator/domain/input/calc_operator.dart';
 import 'package:mechanix_calculator/features/calculator/domain/input/input_token.dart';
 
 /// Name of the function that stands for postfix percent in the
@@ -37,23 +38,48 @@ class CalcSerializer {
     int? valueStart;
     final openGroups = <int>[];
 
-    for (final token in tokens) {
+    // A typed sign covers its power chain: `-2^2` = -4, `-(2+3)²` = -25.
+    // Each entry is the bracket depth of an open `(-`, closed at the next
+    // non-`^` operator, `%`, `)` or the end. Also lets a sign follow `^`.
+    final negativeGroups = <int>[];
+
+    void closeNegatives() {
+      while (negativeGroups.isNotEmpty &&
+          negativeGroups.last == openGroups.length) {
+        negativeGroups.removeLast();
+        parts.add(')');
+      }
+    }
+
+    for (final (index, token) in tokens.indexed) {
       switch (token) {
+        // A sign before a bracket: `-(2+3)`.
+        case NumberInput(isPendingSign: true)
+            when tokens.elementAtOrNull(index + 1) is LeftParenthesisInput:
+          negativeGroups.add(openGroups.length);
+          parts.add('(-');
+
         case NumberInput(isPendingSign: true):
-          throw const FormatException('Expected a number after "(-"');
+          throw const FormatException('Expected a number after "-"');
 
         case NumberInput(power: '-') || RightParenthesisInput(power: '-'):
           throw const FormatException('Expected a digit in the power');
 
         case final NumberInput number:
           valueStart = parts.length;
+          if (number.negative) {
+            negativeGroups.add(openGroups.length);
+            parts.add('(-');
+          }
           parts.add(_number(number, bind));
 
         case OperatorInput(:final operator):
+          if (operator != CalcOperator.power) closeNegatives();
           parts.add(operator.parserSymbol);
           valueStart = null;
 
         case PercentInput():
+          closeNegatives();
           final start = valueStart;
           if (start == null) {
             throw const FormatException('Expected a value before "%"');
@@ -69,20 +95,21 @@ class CalcSerializer {
           valueStart = null;
 
         case RightParenthesisInput(:final power):
+          closeNegatives();
           parts.add(power.isEmpty ? ')' : ')^${bind(double.parse(power))}');
           valueStart = openGroups.isEmpty ? null : openGroups.removeLast();
       }
     }
 
+    closeNegatives();
     return SerializedExpression(parts.join(), variables);
   }
 
   static String _number(NumberInput number, String Function(double) bind) {
     final value = bind(double.parse(_normalize(number.mantissa)));
-    final base = number.hasPower
+    return number.hasPower
         ? '($value^${bind(double.parse(number.power))})'
         : value;
-    return number.negative ? '(-$base)' : base;
   }
 
   /// "5." -> "5.0", ".5" -> "0.5".

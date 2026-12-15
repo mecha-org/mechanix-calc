@@ -2,8 +2,8 @@ import 'package:mechanix_calculator/features/calculator/domain/input/calc_operat
 import 'package:mechanix_calculator/features/calculator/domain/input/input_token.dart';
 import 'package:mechanix_calculator/features/calculator/domain/input/superscript.dart';
 
-/// Reads display text back into [InputToken]s: a history entry, a previous
-/// result, or text from before tokens were stored.
+/// Reads display text into [InputToken]s: the input on each key press, a
+/// history entry, a previous result or the expression to evaluate.
 class ExpressionReader {
   const ExpressionReader();
 
@@ -28,29 +28,10 @@ class ExpressionReader {
     while (position < text.length) {
       final char = text[position];
 
-      // Negative number: "(-5)", "(-5²)", "(-" or "(-0." at the very end.
-      if (text.startsWith('(-', position) && expectsValue()) {
-        final (number, end) = _readNumber(text, position + 2);
-        if (number == null && end == text.length) {
-          tokens.add(const NumberInput.pendingSign());
-          position = end;
-          continue;
-        }
-        if (number != null && end == text.length) {
-          tokens.add(number.copyWith(negative: true));
-          position = end;
-          continue;
-        }
-        if (number != null && text[end] == ')') {
-          tokens.add(number.copyWith(negative: true));
-          position = end + 1;
-          continue;
-        }
-        // Otherwise "(" opens a group, e.g. "(-5+3)".
-      }
-
       if (char == '(') {
-        if (!expectsValue()) fail('Expected an operator');
+        final last = tokens.lastOrNull;
+        final afterSign = last is NumberInput && last.isPendingSign;
+        if (!expectsValue() && !afterSign) fail('Expected an operator');
         tokens.add(const LeftParenthesisInput());
         openBrackets++;
         position++;
@@ -69,10 +50,12 @@ class ExpressionReader {
         continue;
       }
 
-      // "-5" / "-" where a value is expected.
+      // "-5", "-(" or "-" where a value is expected.
       if (char == '-' && expectsValue()) {
         final (number, end) = _readNumber(text, position + 1);
-        if (number == null && end != text.length) fail('Expected a number');
+        if (number == null && end != text.length && text[end] != '(') {
+          fail('Expected a number');
+        }
         tokens.add(
           number?.copyWith(negative: true) ?? const NumberInput.pendingSign(),
         );

@@ -12,7 +12,7 @@ final class NumberInput extends InputToken {
     : assert(power == '' || mantissa != ''),
       assert(mantissa != '' || negative);
 
-  /// The sign typed before any digit: `(-`.
+  /// The sign typed before any digit: `-`.
   const NumberInput.pendingSign() : this('', negative: true);
 
   /// Digits as typed, with at most one `.`: `5`, `5.`, `0.25`.

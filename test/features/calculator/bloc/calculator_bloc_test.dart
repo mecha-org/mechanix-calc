@@ -27,6 +27,20 @@ void main() {
       );
     });
 
+    test('isInitial until something is calculated, and again after AC',
+        () async {
+      expect(calculatorBloc.state.isInitial, isTrue);
+
+      calculatorBloc.add(const CalculateResult('5-5'));
+      await calculatorBloc.stream.first;
+      expect(calculatorBloc.state.result, '0');
+      expect(calculatorBloc.state.isInitial, isFalse);
+
+      calculatorBloc.add(const ClearPressed());
+      await calculatorBloc.stream.first;
+      expect(calculatorBloc.state.isInitial, isTrue);
+    });
+
     test('CalculateResult performs addition correctly', () {
       final expectedStates = [
         isA<CalculatorState>()
@@ -183,7 +197,7 @@ void main() {
         '100+10%+10%': '121',
         '2×3+10%': '6.6',
         '(200+10%)×2': '440',
-        '(-5)+10%': '-5.5',
+        '-5+10%': '-5.5',
         '50%': '0.5',
         '200÷50%': '400',
       };
@@ -259,28 +273,28 @@ void main() {
         'calculates expressions with parenthesized negative operands correctly',
         () {
           final expectedStates = [
-            // 1. (-5)×(-5) = 25
+            // 1. -5×-5 = 25
             isA<CalculatorState>()
                 .having((s) => s.result, 'result', '25')
-                .having((s) => s.history.first.expression, 'expr', '(-5)×(-5)')
+                .having((s) => s.history.first.expression, 'expr', '-5×-5')
                 .having((s) => s.history.first.result, 'result', '25'),
-            // 2. (-2)×(-2) = 4
+            // 2. -2×-2 = 4
             isA<CalculatorState>()
                 .having((s) => s.result, 'result', '4')
-                .having((s) => s.history.first.expression, 'expr', '(-2)×(-2)')
+                .having((s) => s.history.first.expression, 'expr', '-2×-2')
                 .having((s) => s.history.first.result, 'result', '4'),
-            // 3. 5+(-3) = 2
+            // 3. 5+-3 = 2
             isA<CalculatorState>()
                 .having((s) => s.result, 'result', '2')
-                .having((s) => s.history.first.expression, 'expr', '5+(-3)')
+                .having((s) => s.history.first.expression, 'expr', '5+-3')
                 .having((s) => s.history.first.result, 'result', '2'),
           ];
 
           expectLater(calculatorBloc.stream, emitsInOrder(expectedStates));
 
-          calculatorBloc.add(const CalculateResult('(-5)×(-5)'));
-          calculatorBloc.add(const CalculateResult('(-2)×(-2)'));
-          calculatorBloc.add(const CalculateResult('5+(-3)'));
+          calculatorBloc.add(const CalculateResult('-5×-5'));
+          calculatorBloc.add(const CalculateResult('-2×-2'));
+          calculatorBloc.add(const CalculateResult('5+-3'));
         },
       );
     });
@@ -319,11 +333,11 @@ void main() {
         '200+10%×2': '240',
         '200×50%+10%': '110',
         '50%+10%': '0.55',
-        // % after a bracketed negative number.
-        '(-5)%': '-0.05',
-        '2×(-5)%': '-0.1',
-        '200+(-5)%': '190',
-        '200-(-5)%': '210',
+        // % after a negative number.
+        '-5%': '-0.05',
+        '2×-5%': '-0.1',
+        '200+-5%': '190',
+        '200--5%': '210',
         '(-9.9×10¹⁷)%': '-9.9×10¹⁵',
       };
 
@@ -407,7 +421,7 @@ void main() {
         '(1+2)×(3+4)': '21',
         '((2))': '2',
         '((1+2)×3)': '9',
-        '2×((-5)+3)': '-4',
+        '2×(-5+3)': '-4',
         '(10-2)÷(1+3)': '2',
         '100-(20+30)': '50',
         '(2+3)%': '0.05',
@@ -429,11 +443,14 @@ void main() {
         '(2+3)^2': '25',
         '2^(1+2)': '8',
         '4^0.5': '2',
-        '5^(-2)': '0.04',
+        '5^-2': '0.04',
         '(-2)^3': '-8',
         '(-2)^2': '4',
+        '-2^2': '-4', // ^ before the sign
+        '2×-3': '-6',
+        '2^-1': '0.5',
         '10^15': '1×10¹⁵',
-        '10^(-7)': '1×10⁻⁷',
+        '10^-7': '1×10⁻⁷',
       };
       cases.forEach((expression, expected) {
         test('$expression = $expected', () async {
@@ -451,7 +468,7 @@ void main() {
         '10⁻³': '0.001',
         '(2+3)²': '25',
         '(2+3)⁻¹': '0.2',
-        '(-5²)': '-25',
+        '-5²': '-25',
         '3²+4²': '25',
         '2×3²': '18',
         '9.9×10¹⁷+1': '9.9×10¹⁷',
@@ -489,7 +506,7 @@ void main() {
         '2^',
         '(2+3', // the screen closes brackets before sending
         '(',
-        '(-',
+        '-',
         '5⁻', // negative superscript power without digits
         '()',
         '5)',

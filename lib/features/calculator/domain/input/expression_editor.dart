@@ -8,10 +8,21 @@ export 'package:mechanix_calculator/features/calculator/domain/input/input_limit
 /// Result of an edit: the new tokens, or the unchanged tokens plus the limit
 /// that stopped the edit.
 class EditResult {
-  const EditResult(this.tokens, [this.error]);
+  const EditResult(this.tokens, [this.error]) : dropped = false;
+
+  /// The key was ignored, or replaced input instead of adding to it.
+  const EditResult.dropped(this.tokens) : error = null, dropped = true;
+
+  const EditResult._(this.tokens, this.error, {required this.dropped});
 
   final List<InputToken> tokens;
   final InputLimitError? error;
+
+  /// Whether the key was ignored or replaced input (`5+` then `×` -> `5×`),
+  /// so the input does not show what was typed. Paste rejects such keys.
+  final bool dropped;
+
+  EditResult get asDropped => EditResult._(tokens, error, dropped: true);
 }
 
 /// Handles key input based on the last token.
@@ -34,7 +45,7 @@ class ExpressionEditor {
       OperatorInput() ||
       LeftParenthesisInput() => _append(tokens, [NumberInput(digit)]),
       NumberInput(hasPower: true) ||
-      RightParenthesisInput(hasPower: true) => EditResult(tokens),
+      RightParenthesisInput(hasPower: true) => EditResult.dropped(tokens),
       RightParenthesisInput() ||
       PercentInput() => _append(tokens, [_times, NumberInput(digit)]),
       final NumberInput number => _replaceLastChecked(
@@ -57,7 +68,7 @@ class ExpressionEditor {
         ),
         NumberInput(hasPower: true) ||
         NumberInput(hasDecimalPoint: true) ||
-        RightParenthesisInput(hasPower: true) => EditResult(tokens),
+        RightParenthesisInput(hasPower: true) => EditResult.dropped(tokens),
         RightParenthesisInput() ||
         PercentInput() => _append(tokens, [_times, const NumberInput('0.')]),
         final NumberInput number => _replaceLastChecked(
@@ -66,20 +77,27 @@ class ExpressionEditor {
         ),
       };
 
-  /// `-` is always subtraction, like the other operators; negative numbers
-  /// come from +/- ([toggleSign]). On empty input the previous result is
-  /// continued by [continueResult], not here.
+  /// `-` starts a negative number where one is expected (empty, after `(`,
+  /// `×`, `÷`, `^`); other operators are ignored there. Otherwise an
+  /// operator replaces the last one or follows a value.
   EditResult appendOperator(List<InputToken> tokens, CalcOperator operator) {
     final next = OperatorInput(operator);
+    final minus = operator == CalcOperator.subtract;
 
     return switch (tokens.lastOrNull) {
-      null || LeftParenthesisInput() => EditResult(tokens),
-      NumberInput(isPendingSign: true) => EditResult(
+      null || LeftParenthesisInput() when minus => _append(tokens, [
+        const NumberInput.pendingSign(),
+      ]),
+      null || LeftParenthesisInput() => EditResult.dropped(tokens),
+      OperatorInput(operator: final previous)
+          when minus && _takesNegativeOperand.contains(previous) =>
+        _append(tokens, [const NumberInput.pendingSign()]),
+      NumberInput(isPendingSign: true) => EditResult.dropped(
         _withOperator(_withoutLast(tokens), next),
       ),
       NumberInput(power: '-') ||
-      RightParenthesisInput(power: '-') => EditResult(tokens),
-      OperatorInput() => _replaceLastChecked(tokens, next),
+      RightParenthesisInput(power: '-') => EditResult.dropped(tokens),
+      OperatorInput() => _replaceLastChecked(tokens, next).asDropped,
       NumberInput() ||
       RightParenthesisInput() ||
       PercentInput() => _append(tokens, [next]),
@@ -99,12 +117,14 @@ class ExpressionEditor {
 
   EditResult appendOpenBracket(List<InputToken> tokens) =>
       switch (tokens.lastOrNull) {
-        null || OperatorInput() || LeftParenthesisInput() => _append(tokens, [
+        null ||
+        OperatorInput() ||
+        LeftParenthesisInput() ||
+        NumberInput(isPendingSign: true) => _append(tokens, [
           const LeftParenthesisInput(),
         ]),
-        NumberInput(isPendingSign: true) ||
         NumberInput(power: '-') ||
-        RightParenthesisInput(power: '-') => EditResult(tokens),
+        RightParenthesisInput(power: '-') => EditResult.dropped(tokens),
         NumberInput() || RightParenthesisInput() || PercentInput() => _append(
           tokens,
           [_times, const LeftParenthesisInput()],
@@ -114,7 +134,7 @@ class ExpressionEditor {
   EditResult appendCloseBracket(List<InputToken> tokens) =>
       openBrackets(tokens) > 0 && _endsWithValue(tokens)
       ? _append(tokens, [const RightParenthesisInput()])
-      : EditResult(tokens);
+      : EditResult.dropped(tokens);
 
   /// Ctrl+digit or Ctrl+`-`: extends the superscript power of the last
   /// number or `)`: `5` -> `5²` -> `5²³`; `5` -> `5⁻` -> `5⁻²`.
@@ -127,7 +147,7 @@ class ExpressionEditor {
       _ => null,
     };
     if (power == null || (char == '-' && power.isNotEmpty)) {
-      return EditResult(tokens);
+      return EditResult.dropped(tokens);
     }
     return _replaceLastChecked(tokens, switch (tokens.last) {
       final NumberInput number => number.copyWith(power: power + char),
@@ -135,35 +155,20 @@ class ExpressionEditor {
     });
   }
 
+  /// +/-: `5` -> `(-5)` -> `5`. Ignored with no number to flip (`8×`, as on
+  /// iPhone); a lone typed `-` is removed.
   EditResult toggleSign(List<InputToken> tokens) => switch (tokens.lastOrNull) {
-    null => EditResult(tokens),
-    OperatorInput() || LeftParenthesisInput() => _append(tokens, [
-      const NumberInput.pendingSign(),
-    ]),
+    null || OperatorInput() || LeftParenthesisInput() => EditResult(tokens),
     NumberInput(isPendingSign: true) => EditResult(_withoutLast(tokens)),
-    final NumberInput number when _isPlainZero(number) => EditResult(tokens),
-    final NumberInput number => _replaceLastChecked(
+    PercentInput() => _toggleAt(
       tokens,
-      number.copyWith(negative: !number.negative),
+      tokens.lastIndexWhere((t) => t is! PercentInput),
     ),
-    RightParenthesisInput() => EditResult(tokens),
-    PercentInput() => _toggleNumberBeforePercent(tokens),
+    _ => _toggleAt(tokens, tokens.length - 1),
   };
 
-  /// +/- on a previous result (a number, or a number×10ⁿ): flipping the sign
-  /// of its first number negates the whole result.
-  /// `8` -> `(-8)`, `9.9×10¹⁷` -> `(-9.9)×10¹⁷`.
-  EditResult negateResult(List<InputToken> result) =>
-      switch (result.firstOrNull) {
-        final NumberInput number when _isPlainZero(number) => EditResult(
-          result,
-        ),
-        final NumberInput number => _checked(result, [
-          number.copyWith(negative: !number.negative),
-          ...result.skip(1),
-        ]),
-        _ => EditResult(result),
-      };
+  /// +/- on a previous result: `8` -> `(-8)`, `9.9×10¹⁷` -> `(-9.9)×10¹⁷`.
+  EditResult negateResult(List<InputToken> result) => _toggleAt(result, 0);
 
   /// `%` applies to the finished value before it, including one with a
   /// power, as in GNOME Calculator: `5²%`, `9.9×10¹⁷%` (= 9.9×10¹⁵).
@@ -172,11 +177,11 @@ class ExpressionEditor {
       switch (tokens.lastOrNull) {
         NumberInput(isPendingSign: true) ||
         NumberInput(power: '-') ||
-        RightParenthesisInput(power: '-') => EditResult(tokens),
+        RightParenthesisInput(power: '-') => EditResult.dropped(tokens),
         NumberInput() ||
         RightParenthesisInput() ||
         PercentInput() => _append(tokens, [const PercentInput()]),
-        _ => EditResult(tokens),
+        _ => EditResult.dropped(tokens),
       };
 
   List<InputToken> backspace(List<InputToken> tokens) {
@@ -259,15 +264,44 @@ class ExpressionEditor {
   EditResult _replaceLastChecked(List<InputToken> tokens, InputToken token) =>
       _checked(tokens, [..._withoutLast(tokens), token]);
 
-  EditResult _toggleNumberBeforePercent(List<InputToken> tokens) {
-    final index = tokens.lastIndexWhere((t) => t is! PercentInput);
-    if (index < 0 || tokens[index] is! NumberInput) return EditResult(tokens);
-    final number = tokens[index] as NumberInput;
-    return _checked(tokens, [
-      ...tokens.sublist(0, index),
-      number.copyWith(negative: !number.negative),
-      ...tokens.sublist(index + 1),
-    ]);
+  /// +/- on the value at [index]: `5` -> `(`, `-5`, `)`; `(-5)` or `-5` ->
+  /// `5`. A bracket of anything else, a plain 0 or a lone sign is left alone.
+  EditResult _toggleAt(List<InputToken> tokens, int index) {
+    if (index < 0 || index >= tokens.length) return EditResult(tokens);
+    final before = tokens.sublist(0, index);
+    final after = tokens.sublist(index + 1);
+    return switch (tokens[index]) {
+      RightParenthesisInput(hasPower: false) when index >= 2 => switch ((
+        tokens[index - 2],
+        tokens[index - 1],
+      )) {
+        (LeftParenthesisInput(), final NumberInput n)
+            when n.negative && !n.isPendingSign =>
+          _checked(tokens, [
+            ...tokens.sublist(0, index - 2),
+            n.copyWith(negative: false),
+            ...after,
+          ]),
+        _ => EditResult(tokens),
+      },
+      // A lone sign, a plain 0, or a power still being typed (`5⁻`).
+      final NumberInput n
+          when n.isPendingSign || _isPlainZero(n) || n.power == '-' =>
+        EditResult(tokens),
+      final NumberInput n when n.negative => _checked(tokens, [
+        ...before,
+        n.copyWith(negative: false),
+        ...after,
+      ]),
+      final NumberInput n => _checked(tokens, [
+        ...before,
+        const LeftParenthesisInput(),
+        n.copyWith(negative: true),
+        const RightParenthesisInput(),
+        ...after,
+      ]),
+      _ => EditResult(tokens),
+    };
   }
 
   /// After a pending sign is cancelled: the new operator replaces the one
@@ -300,6 +334,14 @@ class ExpressionEditor {
     final shorter = power.substring(0, power.length - 1);
     return shorter == '-' ? '' : shorter;
   }
+
+  /// Operators after which `-` starts a negative operand instead of
+  /// replacing them: `5×-3`, `6÷-2`, `5^-2`.
+  static const _takesNegativeOperand = {
+    CalcOperator.multiply,
+    CalcOperator.divide,
+    CalcOperator.power,
+  };
 
   /// Same tokens by value (tokens compare by value).
   static bool _tokensMatch(List<InputToken> a, List<InputToken> b) {
