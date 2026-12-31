@@ -33,6 +33,10 @@ contents:
     dst: /usr/bin/mechanix_calculator
     file_info:
       mode: 0755
+  - src: ./org.mechanix.calculator.desktop
+    dst: /usr/share/applications/org.mechanix.calculator.desktop
+  - src: ./assets/desktop_icon.png
+    dst: /usr/share/icons/hicolor/48x48/apps/org.mechanix.calculator.png
 
 scripts:
   postinstall: ./packaging/nfpm/scripts/postinstall.sh
